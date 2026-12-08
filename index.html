@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>한국어 발음 읽기 검사</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE calm, clinical, kind · IDEA one reading card at a time, like a flash card held up by the researcher
+   PICTURE the card itself · COLOUR paper #F6F4EE, ink #1B2A41, teal #1F6F69, record red #C0392B
+   TYPE Noto Sans KR; card text 34–44px · LAYOUT single column ≤720px, progress rail on top */
+:root{color-scheme:light dark;--bg:light-dark(#F6F4EE,#121a26);--card:light-dark(#FFFFFF,#1B2A41);--ink:light-dark(#1B2A41,#EEF1F5);--mute:light-dark(#5B6676,#A9B4C2);--line:light-dark(#D9D3C5,#33455F);--teal:light-dark(#1F6F69,#7CCBC2);--tealbg:light-dark(#E3EEEC,#173b39);--red:#C0392B;--warn:light-dark(#A4471F,#F2A27A)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+.wrap{max-width:720px;margin:0 auto;padding:20px 16px 64px}
+h1{font-size:28px;line-height:1.25;margin:8px 0 4px}h2{font-size:22px;margin:0 0 8px}
+.id{color:var(--mute);font-size:15px;margin:2px 0 14px}.id i{font-style:normal;display:block}
+p{margin:0 0 10px}.sub{color:var(--mute);font-size:15px}
+.box{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:20px;margin:14px 0}
+button{font:inherit;font-weight:500;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--ink);min-height:48px;padding:10px 18px;cursor:pointer}
+button.pri{background:var(--teal);border-color:var(--teal);color:#fff}button.pri:disabled,button:disabled{opacity:.4;cursor:default}
+button.rec{background:var(--red);border-color:var(--red);color:#fff;min-width:180px}
+button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.grow{flex:1}
+label{display:block;font-weight:500;margin:14px 0 4px}label small{display:block;font-weight:400;color:var(--mute);font-size:14px}
+input[type=text],input[type=number],select,textarea{font:inherit;font-size:16px;width:100%;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--ink)}
+.opt{display:flex;gap:8px;align-items:flex-start;font-weight:400;margin:6px 0}.opt input{width:20px;height:20px;margin-top:4px;flex:none}
+.err{color:var(--red);font-size:15px;min-height:1em}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div class="wrap">
+<style>
+.rail{height:6px;background:var(--line);border-radius:3px;overflow:hidden;margin:6px 0 4px}.rail>div{height:100%;width:0;background:var(--teal);transition:width .3s}
+.stage{display:flex;justify-content:space-between;color:var(--mute);font-size:14px}
+</style>
+<div class="rail" aria-hidden="true"><div id="bar"></div></div>
+<div class="stage"><span id="stageName">시작</span><span id="save" aria-live="polite"></span></div>
+<main id="app"><p class="sub">불러오는 중…</p></main>
+</div>
+<style>
+.card{background:var(--card);border:1px solid var(--line);border-radius:22px;padding:34px 22px;margin:16px 0;text-align:center;min-height:230px;display:flex;flex-direction:column;justify-content:center;gap:10px;box-shadow:0 10px 30px -18px rgba(27,42,65,.45)}
+.card .num{color:var(--mute);font-size:15px}
+.card .big{font-size:clamp(28px,7vw,40px);line-height:1.35;font-weight:500;word-break:keep-all}
+.card .word{font-size:clamp(40px,11vw,60px);font-weight:500;letter-spacing:.02em}
+.card .lines{font-size:clamp(20px,5vw,26px);line-height:1.9;text-align:left;margin:0 auto}
+.hint{color:var(--teal);font-size:16px;min-height:1.6em}
+.meter{height:10px;border-radius:5px;background:var(--line);overflow:hidden;max-width:320px;margin:8px auto}.meter>div{height:100%;width:0;background:var(--teal)}
+.timer{font-variant-numeric:tabular-nums;color:var(--mute)}
+.ctrl{display:flex;flex-wrap:wrap;gap:10px;justify-content:center}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--red);margin-right:6px;animation:blink 1s infinite}@keyframes blink{50%{opacity:.2}}
+.list{list-style:none;padding:0;margin:0}.list li{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:15px}
+.ok{color:var(--teal)}.bad{color:var(--red)}
+code{background:var(--tealbg);padding:2px 6px;border-radius:6px;overflow-wrap:anywhere}
+</style>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+/* ===== 설정: Apps Script 웹 앱 URL과 암호(Code.gs의 TOKEN과 같게) ===== */
+const API_URL = "https://script.google.com/macros/s/AKfycbzNCXe5fpxtkFvi_N8O4M7yEWTkrmi9ozvL-cqfkThgaT7-u9Cx9KBgtpjMyos34aDbLA/exec";          // 예: https://script.google.com/macros/s/XXXX/exec
+const TOKEN   = "nasal-2026"; // Code.gs의 TOKEN과 같아야 함
+/* ===================================================================== */
+
+const Q=new URLSearchParams(location.search);
+const API=Q.get('api')||API_URL;
+const PID=(Q.get('id')||'').trim();
+const GROUP=(Q.get('g')||'L').toUpperCase()==='N'?'N':'L'; // L 학습자, N 모어 화자
+const $=s=>document.querySelector(s);
+const app=$('#app');
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- 문항 ---------- */
+const SCREEN=['오늘은 비가 와요.','저는 회사에 다녀요.','이 사과가 아주 커요.','주말에 어머니를 도와요.','버스를 타고 학교에 가요.'];
+const PRAC_S=['저는 아침에 우유를 마셔요.','오늘은 날씨가 좋아요.'];
+const PRAC_W=['나무','우유'];
+// [번호, 코드, 낱말, 목표 발음, 조건, 문장]
+const SENT=[
+[1,'L10','돈만','[돈만]','기저 NM','형은 돈만 좋아해요.'],[2,'L01','옷만','[온만]','핵심 TM','저는 시장에서 옷만 샀어요.'],
+[3,'L20','뒷모습','[뒨모습]','확장 TM','그 사람의 뒷모습이 쓸쓸해 보였어요.'],[4,'L13','밥만','[밤만]','PM → MM','동생은 저녁에 밥만 조금 먹었어요.'],
+[5,'L05','빛만','[빈만]','핵심 TM','커튼 사이로 빛만 들어와요.'],[6,'L22','꽃망울','[꼰망울]','확장 TM','나무에 꽃망울이 생겼어요.'],
+[7,'L09','산만','[산만]','기저 NM','창밖에는 산만 있어요.'],[8,'L17','거짓말','[거진말]','확장 TM','그 아이는 자주 거짓말을 해요.'],
+[9,'L04','끝만','[끈만]','핵심 TM','그 영화는 사실 끝만 재미있어요.'],[10,'L15','국만','[궁만]','KM → ŋM','아버지는 아침에 국만 드셨어요.'],
+[11,'L24','뱃머리','[밴머리]','확장 TM','아이들이 뱃머리에 서 있어요.'],[12,'L07','빗만','[빈만]','핵심 TM','동생이 또 빗만 찾아요.'],
+[13,'L12','손만','[손만]','기저 NM','추워서 손만 주머니에 넣었어요.'],[14,'L03','밭만','[반만]','핵심 TM','할머니는 하루 종일 밭만 돌봐요.'],
+[15,'L19','낱말','[난말]','확장 TM','이 낱말의 뜻을 아세요?'],[16,'L14','앞만','[암만]','PM → MM','그 사람은 앞만 쳐다보고 걸었어요.'],
+[17,'L18','혼잣말','[혼잔말]','확장 TM','할아버지가 가끔 혼잣말을 하세요.'],[18,'L08','빚만','[빈만]','핵심 TM','삼촌은 사업을 해서 빚만 늘었어요.'],
+[19,'L11','문만','[문만]','기저 NM','아이가 자꾸 문만 두드려요.'],[20,'L02','꽃만','[꼰만]','핵심 TM','누나가 꽃만 주었어요.'],
+[21,'L23','옷맵시','[온맵씨]','확장 TM','그 배우는 옷맵시가 정말 좋아요.'],[22,'L16','책만','[챙만]','KM → ŋM','언니는 주말에 책만 읽어요.'],
+[23,'L06','낮만','[난만]','핵심 TM','요즘은 낮만 더워요.'],[24,'L21','바닷물','[바단물]','확장 TM','이맘때 바닷물이 제일 따뜻해요.']];
+const WORD_CODES=['L06','L17','L16','L05','L21','L12','L23','L04','L13','L18','L02','L09','L19','L01','L15','L20','L07','L11','L03','L22','L14','L24','L08','L10'];
+const byCode=Object.fromEntries(SENT.map(s=>[s[1],s]));
+const WORDS=WORD_CODES.map((c,i)=>{const s=byCode[c];return [i+1,c,s[2],s[3],s[4]]});
+const RULES=[['옷만','Bagaimana cara membaca ‘옷만’? Tolong jelaskan mengapa dibaca seperti itu.'],['밥만','Bagaimana cara membaca ‘밥만’? Tolong jelaskan mengapa dibaca seperti itu.'],['꽃만','Bagaimana cara membaca ‘꽃만’? Tolong jelaskan mengapa dibaca seperti itu.']];
+const pad=n=>String(n).padStart(2,'0');
+
+/* ---------- 진행 단계 ---------- */
+const items=[]; // 녹음 항목
+items.push({key:'선별',test:'선별',no:'가1–가5',code:'',word:'',tgt:'',cond:'',text:SCREEN.join('\n'),kind:'screen'});
+PRAC_S.forEach((t,i)=>items.push({key:'연습문'+(i+1),test:'연습',no:'연'+(i+1),code:'',word:'',tgt:'',cond:'',text:t,kind:'sent'}));
+SENT.forEach(s=>items.push({key:'문'+pad(s[0]),test:'문장',no:'문'+s[0],code:s[1],word:s[2],tgt:s[3],cond:s[4],text:s[5],kind:'sent'}));
+items.push({key:'휴식',kind:'break'});
+PRAC_W.forEach((t,i)=>items.push({key:'연습단'+(i+1),test:'연습',no:'연'+(i+1),code:'',word:t,tgt:'',cond:'',text:t,kind:'word'}));
+WORDS.forEach(w=>items.push({key:'단'+pad(w[0]),test:'단어',no:'단'+w[0],code:w[1],word:w[2],tgt:w[3],cond:w[4],text:w[2],kind:'word'}));
+RULES.forEach((r,i)=>items.push({key:'규칙'+(i+1),test:'규칙설명',no:'규칙'+(i+1),code:'',word:r[0],tgt:'',cond:'',text:r[0],id:r[1],kind:'rule'}));
+const FLOW=items.filter(it=>GROUP==='L'||!['screen','rule'].includes(it.kind));
+const firstOf=k=>FLOW.findIndex(it=>it.kind===k);
+
+/* ---------- 저장(브라우저) ---------- */
+const LS='nasal-'+PID;
+let st={step:'start',i:0,consent:false,survey:null,attempts:{},files:{},sent:{},started:null};
+try{const s=JSON.parse(localStorage.getItem(LS));if(s&&s.step)st=Object.assign(st,s)}catch(e){}
+const saveSt=()=>{try{localStorage.setItem(LS,JSON.stringify(st))}catch(e){}};
+let idb=null;
+const idbOpen=()=>new Promise(r=>{try{const q=indexedDB.open('nasal-audio',1);q.onupgradeneeded=()=>q.result.createObjectStore('a');q.onsuccess=()=>{idb=q.result;r()};q.onerror=()=>r()}catch(e){r()}});
+const idbPut=(k,v)=>new Promise(r=>{if(!idb)return r();try{const t=idb.transaction('a','readwrite');t.objectStore('a').put(v,k);t.oncomplete=r;t.onerror=r}catch(e){r()}});
+const idbGet=k=>new Promise(r=>{if(!idb)return r(null);try{const q=idb.transaction('a').objectStore('a').get(k);q.onsuccess=()=>r(q.result||null);q.onerror=()=>r(null)}catch(e){r(null)}});
+
+/* ---------- 업로드 ---------- */
+const queue=[];let busy=false;
+function setSave(){const n=Object.keys(st.files).length,s=Object.values(st.sent).filter(Boolean).length;
+  $('#save').textContent=API?`드라이브 저장 ${s}/${n}`:`녹음 ${n}개 (이 기기에 보관)`;}
+async function post(obj){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify(Object.assign({token:TOKEN,pid:PID,group:GROUP},obj))});const j=await r.json();if(!j.ok)throw new Error(j.error||'fail');return j}
+async function pump(){if(busy||!API)return;busy=true;
+  while(queue.length){const job=queue[0];let ok=false;
+    for(let t=0;t<3&&!ok;t++){try{await job();ok=true}catch(e){await new Promise(r=>setTimeout(r,1500*(t+1)))}}
+    if(!ok)break;queue.shift();setSave()}
+  busy=false;if(queue.length)setTimeout(pump,8000)}
+function enqueueAudio(name){if(!API)return;queue.push(async()=>{const meta=st.files[name];const blob=await idbGet(PID+'/'+name);if(!blob)return;
+  const b64=await new Promise(r=>{const fr=new FileReader();fr.onload=()=>r(fr.result.split(',')[1]);fr.readAsDataURL(blob)});
+  await post(Object.assign({type:'audio',name,b64},meta));st.sent[name]=true;saveSt()});pump()}
+function enqueue(obj){if(!API)return;queue.push(()=>post(obj));pump()}
+
+/* ---------- 녹음 ---------- */
+let stream=null,ctx=null,src=null,proc=null,chunks=[],recOn=false,level=0;
+async function micOn(){if(stream)return;
+  stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false,channelCount:1}});
+  ctx=new (window.AudioContext||window.webkitAudioContext)();src=ctx.createMediaStreamSource(stream);
+  proc=ctx.createScriptProcessor(4096,1,1);
+  proc.onaudioprocess=e=>{const d=e.inputBuffer.getChannelData(0);let m=0;for(let i=0;i<d.length;i++)m=Math.max(m,Math.abs(d[i]));level=m;if(recOn)chunks.push(new Float32Array(d))};
+  src.connect(proc);proc.connect(ctx.destination)}
+function recStart(){chunks=[];recOn=true;if(ctx.state==='suspended')ctx.resume()}
+async function recStop(){recOn=false;const n=chunks.reduce((a,c)=>a+c.length,0);const all=new Float32Array(n);let o=0;for(const c of chunks){all.set(c,o);o+=c.length}
+  const out=22050;const len=Math.max(1,Math.round(n*out/ctx.sampleRate));
+  const off=new OfflineAudioContext(1,len,out);const buf=off.createBuffer(1,n||1,ctx.sampleRate);if(n)buf.copyToChannel(all,0);
+  const s=off.createBufferSource();s.buffer=buf;s.connect(off.destination);s.start();const r=await off.startRendering();
+  const pk=all.reduce((a,v)=>Math.max(a,Math.abs(v)),0);
+  return {wav:toWav(r.getChannelData(0),out),sec:n/ctx.sampleRate,peak:pk}}
+function toWav(f,sr){const b=new ArrayBuffer(44+f.length*2),v=new DataView(b);const w=(o,s)=>{for(let i=0;i<s.length;i++)v.setUint8(o+i,s.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+f.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,f.length*2,true);
+  for(let i=0;i<f.length;i++){const x=Math.max(-1,Math.min(1,f[i]));v.setInt16(44+i*2,x<0?x*0x8000:x*0x7fff,true)}return new Blob([b],{type:'audio/wav'})}
+let meterRaf=0;function meter(el){cancelAnimationFrame(meterRaf);const f=()=>{if(el.isConnected){el.style.width=Math.min(100,level*140)+'%';meterRaf=requestAnimationFrame(f)}};f()}
+
+/* ---------- 화면 공통 ---------- */
+const STAGES={start:'시작',survey:'배경 설문',screen:'한글 읽기',sent:'문장 읽기',break:'쉬는 시간',word:'단어 읽기',rule:'설명하기',done:'끝'};
+function progress(name,frac){$('#stageName').textContent=name;$('#bar').style.width=Math.round(frac*100)+'%';setSave()}
+function go(step,i){st.step=step;if(i!==undefined)st.i=i;saveSt();render();scrollTo(0,0)}
+function render(){
+  if(!PID)return builder();
+  if(st.step==='start')return start();
+  if(st.step==='survey')return survey();
+  if(st.step==='test')return test();
+  if(st.step==='done')return done();
+}
+
+/* ---------- 연구자용 링크 만들기 ---------- */
+function builder(){progress('연구자용',0);
+  app.innerHTML=`<h1>참여자 링크 만들기</h1><p class="sub">연구자만 보는 화면입니다. 참여자 번호를 넣으면 그 번호가 고정된 링크가 만들어집니다. 참여자는 번호를 입력하지 않습니다.</p>
+  <div class="box"><label for="b-id">참여자 번호</label><input id="b-id" type="text" placeholder="IN-12">
+  <label for="b-g">집단</label><select id="b-g"><option value="L">인도네시아인 학습자·다문화가정 (전체 과제)</option><option value="N">한국어 모어 화자 (선별·규칙 설명 제외)</option></select>
+  <div class="row" style="margin-top:14px"><button class="pri" id="b-go">링크 만들기</button></div>
+  <p id="b-out" style="margin-top:12px"></p></div>
+  <div class="box"><h2>저장 상태</h2><p class="sub">${API?'구글 드라이브 저장이 연결되어 있습니다.':'구글 드라이브 저장이 연결되지 않았습니다. 녹음은 참여자 기기에만 보관되고, 마지막에 ZIP 파일로 받습니다. 연결 방법은 설치 안내서를 보세요.'}</p></div>`;
+  $('#b-go').onclick=()=>{const id=$('#b-id').value.trim().toUpperCase().replace(/\s+/g,'');
+    if(!/^[A-Z]{1,4}-\d{1,3}$/.test(id)){$('#b-out').innerHTML='<span class="err">번호는 IN-12처럼 영문-숫자 형식으로 써 주세요.</span>';return}
+    const u=new URL(location.href);u.search='';u.searchParams.set('id',id);u.searchParams.set('g',$('#b-g').value);if(Q.get('api'))u.searchParams.set('api',Q.get('api'));
+    $('#b-out').innerHTML=`<code>${esc(u.href)}</code><br><button id="b-cp" style="margin-top:10px">링크 복사</button>`;
+    $('#b-cp').onclick=()=>navigator.clipboard.writeText(u.href).then(()=>$('#b-cp').textContent='복사됨',()=>{})}}
+
+/* ---------- 시작: 동의와 마이크 점검 ---------- */
+function start(){progress(STAGES.start,0);
+  app.innerHTML=`<h1>한국어 발음 읽기 검사</h1><p class="id">참여자 번호 ${esc(PID)}<i>Nomor peserta ${esc(PID)}</i></p>
+  <div class="box"><h2>안내 · Petunjuk</h2>
+  <p>조용한 곳에서 해 주세요. 휴대폰이나 컴퓨터 마이크를 입에서 한 뼘(20cm)쯤 떨어뜨려 주세요. 약 30분이 걸립니다.</p>
+  <p class="sub">Lakukan di tempat yang tenang. Letakkan mikrofon ponsel atau komputer kira-kira 20 cm dari mulut. Waktu yang dibutuhkan sekitar 30 menit.</p>
+  <p>문장과 단어가 한 장씩 나옵니다. 각 장마다 녹음 버튼을 누르고 읽은 다음, 멈춤을 누르세요.</p>
+  <p class="sub">Kalimat dan kata akan muncul satu per satu. Tekan tombol rekam, bacalah, lalu tekan berhenti.</p>
+  <label class="opt"><input type="checkbox" id="c-ok" ${st.consent?'checked':''}><span>연구 설명을 듣고 참여에 동의했습니다.<br><span class="sub">Saya telah mendengar penjelasan penelitian dan setuju untuk berpartisipasi.</span></span></label></div>
+  <div class="box"><h2>마이크 점검 · Tes mikrofon</h2>
+  <p>‘안녕하세요’라고 말해 보세요. · Ucapkan “안녕하세요”.</p>
+  <div class="meter"><div id="m"></div></div>
+  <div class="ctrl"><button id="t-rec" class="rec">녹음 · Rekam</button><button id="t-play" disabled>들어 보기 · Dengar</button></div>
+  <p class="err" id="t-msg"></p></div>
+  <div class="row"><span class="grow"></span><button class="pri" id="next" disabled>시작 · Mulai</button></div>`;
+  let tested=false,on=false,url=null;
+  const upd=()=>$('#next').disabled=!($('#c-ok').checked&&tested);
+  $('#c-ok').onchange=upd;
+  $('#t-rec').onclick=async()=>{const m=$('#t-msg');
+    if(!on){try{await micOn()}catch(e){m.textContent='마이크를 쓸 수 없습니다. 브라우저 주소창의 마이크 권한을 허용해 주세요. · Izinkan akses mikrofon di browser.';return}
+      meter($('#m'));recStart();on=true;$('#t-rec').innerHTML='<span class="dot"></span>멈춤 · Berhenti';m.textContent=''}
+    else{on=false;const r=await recStop();$('#t-rec').textContent='다시 · Ulangi';if(url)URL.revokeObjectURL(url);url=URL.createObjectURL(r.wav);$('#t-play').disabled=false;
+      if(r.peak<0.02)m.textContent='소리가 너무 작습니다. 마이크에 조금 더 가까이 말해 주세요. · Suara terlalu kecil.';
+      else if(r.peak>0.98)m.textContent='소리가 너무 큽니다. 마이크에서 조금 떨어져 주세요. · Suara terlalu keras.';
+      else{m.innerHTML='<span class="ok">잘 들립니다. · Suara terdengar baik.</span>';tested=true}upd()}};
+  $('#t-play').onclick=()=>{const a=new Audio(url);a.play().catch(()=>{})};
+  $('#next').onclick=()=>{st.consent=true;st.started=st.started||new Date().toString();
+    enqueue({type:'event',event:'consent',at:new Date().toString(),ua:navigator.userAgent});go('survey')}}
+
+/* ---------- 배경 설문 ---------- */
+const OPT={
+ sex:['남성 / Laki-laki','여성 / Perempuan'],
+ l1:['인도네시아어 / Bahasa Indonesia','자바어 / Bahasa Jawa','순다어 / Bahasa Sunda','한국어 / Bahasa Korea','기타 / Lainnya'],
+ purpose:['취업 / Bekerja','유학 / Belajar','결혼 / Menikah','가족 동반 / Ikut keluarga','기타 / Lainnya'],
+ how:['대학·어학당 수업 / Kelas di universitas atau lembaga bahasa','세종학당 등 기관 수업 / Kelas di lembaga seperti King Sejong Institute','혼자 공부(책·인터넷) / Belajar sendiri (buku, internet)','생활 속에서(직장·가정) / Dari kehidupan sehari-hari (tempat kerja, keluarga)','기타 / Lainnya'],
+ pron:['예 / Ya','아니요 / Tidak','잘 모르겠음 / Tidak tahu'],
+ use:['5시간 미만 / Kurang dari 5 jam','5–10시간 / 5–10 jam','10–20시간 / 10–20 jam','20–40시간 / 20–40 jam','40시간 이상 / Lebih dari 40 jam'],
+ topik:['없음 / Tidak ada','1급 / Level 1','2급 / Level 2','3급 / Level 3','4급 / Level 4','5급 / Level 5','6급 / Level 6'],
+ ling:['예','아니요']};
+const LQ=[ // [key, 한국어, 인도네시아어, 형식, 선택지, 필수]
+ ['age','나이','Usia','num',null,1],['sex','성별','Jenis kelamin','radio','sex',1],
+ ['l1','처음 배운 언어(모어)','Bahasa ibu (bahasa pertama)','radio','l1',1],
+ ['home','집에서 주로 쓰는 언어 (모두 고르세요)','Bahasa di rumah (pilih semua yang sesuai)','check','l1',1],
+ ['region','성장 지역 (0–12세에 주로 산 곳: 도시, 주)','Daerah tempat dibesarkan (usia 0–12 tahun: kota, provinsi)','text',null,1],
+ ['stay','한국에 산 기간','Lama tinggal di Korea','ym',null,1],
+ ['purpose','한국에 온 목적','Tujuan datang ke Korea','radio','purpose',1],
+ ['how','한국어를 배운 방법 (모두 고르세요)','Cara belajar bahasa Korea (pilih semua yang sesuai)','check','how',1],
+ ['study','한국어를 배운 총 기간','Total lama belajar bahasa Korea','ym',null,1],
+ ['pron','한국어 발음만 따로 배우는 수업을 받은 적이 있습니까?','Pernahkah mengikuti pelajaran khusus pelafalan bahasa Korea?','radio','pron',1],
+ ['use','일주일에 한국어를 쓰는 시간','Waktu menggunakan bahasa Korea dalam seminggu','radio','use',1],
+ ['topik','TOPIK 급수','Level TOPIK','select','topik',1],['topik_y','TOPIK 응시 연도 (있는 경우)','Tahun mengikuti TOPIK (jika ada)','num',null,0],
+ ['self','한국어 능력 자기 평가 (1 아주 못함 – 5 매우 잘함)','Penilaian diri (1 sangat kurang – 5 sangat baik)','scale',null,1],
+ ['other','그 밖에 할 줄 아는 외국어','Bahasa asing lain yang Anda kuasai','text',null,0]];
+const NQ=[['age','나이','','num',null,1],['sex','성별','','radio','sex',1],['region','성장 지역 (0–12세에 주로 산 시·도)','','text',null,1],
+ ['dialect','평소 쓰는 지역 방언이 있다면 적어 주세요','','text',null,0],['other','배운 외국어와 배운 기간','','text',null,0],
+ ['ling','언어학이나 음성학 수업을 들은 적이 있습니까?','','radio','ling',1]];
+function survey(){progress(STAGES.survey,.04);const QS=GROUP==='L'?LQ:NQ;const sv=st.survey||{};
+  const field=q=>{const [k,ko,id,f,o,req]=q;const v=sv[k];const lab=`<label for="q-${k}">${esc(ko)}${req?'':' (선택)'}${id?`<small>${esc(id)}</small>`:''}</label>`;
+    if(f==='num')return lab+`<input id="q-${k}" type="number" inputmode="numeric" value="${esc(v||'')}">`;
+    if(f==='text')return lab+`<input id="q-${k}" type="text" value="${esc(v||'')}">`;
+    if(f==='select')return lab+`<select id="q-${k}"><option value=""></option>${OPT[o].map(x=>`<option ${v===x?'selected':''}>${esc(x)}</option>`).join('')}</select>`;
+    if(f==='ym'){const [y,m]=(v||'|').split('|');return lab+`<div class="row"><input id="q-${k}" type="number" min="0" style="width:110px" value="${esc(y)}"> 년 · tahun <input id="q-${k}-m" type="number" min="0" max="11" style="width:110px" value="${esc(m)}"> 개월 · bulan</div>`}
+    if(f==='scale'){const parts=[['듣기','Mendengar'],['말하기','Berbicara'],['읽기','Membaca'],['쓰기','Menulis']];const cur=(v||'').split('|');
+      return lab+parts.map((p,j)=>`<div class="row" style="margin:6px 0"><span style="width:150px">${p[0]} · ${p[1]}</span><select id="q-${k}-${j}" style="width:120px"><option value=""></option>${[1,2,3,4,5].map(n=>`<option ${cur[j]==n?'selected':''}>${n}</option>`).join('')}</select></div>`).join('')}
+    const multi=f==='check';const cur=multi?(v||[]):[v];
+    return `<fieldset style="border:0;padding:0;margin:0">${lab.replace('<label','<legend style="font-weight:500;margin:14px 0 4px"').replace('</label>','</legend>')}${OPT[o].map((x,j)=>`<label class="opt"><input type="${multi?'checkbox':'radio'}" name="q-${k}" value="${esc(x)}" ${cur.includes(x)?'checked':''}><span>${esc(x)}</span></label>`).join('')}</fieldset>`};
+  app.innerHTML=`<h1>배경 설문</h1><p class="id">Survei latar belakang · ${esc(PID)}</p><form class="box" id="f" novalidate>${QS.map(field).join('')}<p class="err" id="f-err" style="margin-top:14px"></p>
+  <div class="row"><button type="button" id="back">이전 · Kembali</button><span class="grow"></span><button class="pri" type="submit">다음 · Lanjut</button></div></form>`;
+  $('#back').onclick=()=>go('start');
+  $('#f').onsubmit=e=>{e.preventDefault();const out={};let miss=[];
+    for(const [k,ko,,f,,req] of QS){let v;
+      if(f==='radio')v=(document.querySelector(`input[name="q-${k}"]:checked`)||{}).value||'';
+      else if(f==='check')v=[...document.querySelectorAll(`input[name="q-${k}"]:checked`)].map(x=>x.value);
+      else if(f==='ym'){const y=$(`#q-${k}`).value,m=$(`#q-${k}-m`).value;v=(y||m)?`${y||0}|${m||0}`:''}
+      else if(f==='scale')v=[0,1,2,3].map(j=>$(`#q-${k}-${j}`).value).join('|'),v=v.split('|').every(Boolean)?v:'';
+      else v=$(`#q-${k}`).value.trim();
+      out[k]=v;if(req&&(!v||(Array.isArray(v)&&!v.length)))miss.push(ko)}
+    if(miss.length){$('#f-err').textContent='빈칸을 채워 주세요 · Mohon lengkapi: '+miss.join(', ');return}
+    st.survey=out;saveSt();enqueue({type:'survey',data:out,at:new Date().toString()});go('test',0)}}
+
+/* ---------- 검사 ---------- */
+function test(){const it=FLOW[st.i];if(!it)return go('done');
+  const total=FLOW.length;progress(STAGES[it.kind]||'',(st.i+1)/total*.92+.06);
+  if(it.kind==='break')return brk(it);
+  const first=st.i===firstOf(it.kind)&&it.kind!=='rule'||(it.kind==='rule'&&st.i===firstOf('rule'));
+  const intro={
+   screen:['아래 다섯 문장을 처음부터 끝까지 소리 내어 읽어 주세요.','Bacalah kelima kalimat di bawah ini dengan suara keras dari awal sampai akhir.'],
+   sent:['먼저 속으로 한 번 읽은 다음, 친구에게 말하듯 자연스럽게 소리 내어 읽어 주세요. 틀려도 괜찮습니다.','Bacalah dalam hati terlebih dahulu, lalu ucapkan dengan wajar seperti berbicara kepada teman. Tidak apa-apa jika salah.'],
+   word:['단어를 소리 내어 읽어 주세요. 틀려도 괜찮습니다.','Bacalah kata ini dengan suara keras. Tidak apa-apa jika salah.'],
+   rule:['이 단어를 어떻게 읽는지, 왜 그렇게 읽는지 말로 설명해 주세요. 모르면 “모르겠어요”라고 말해도 됩니다.','Jelaskan dengan lisan bagaimana dan mengapa kata ini dibaca seperti itu. Jika tidak tahu, katakan “모르겠어요”.']}[it.kind];
+  const isPrac=it.test==='연습';
+  const body=it.kind==='screen'?`<div class="lines">${SCREEN.map((s,j)=>`<div>${esc(s)}</div>`).join('')}</div>`
+    :it.kind==='word'?`<div class="word">${esc(it.text)}</div>`
+    :it.kind==='rule'?`<div class="big">‘${esc(it.text)}’은 어떻게 읽어요?<br>왜 그렇게 읽는지 설명해 주세요.</div><div class="sub">${esc(it.id)}</div>`
+    :`<div class="big">${esc(it.text)}</div>`;
+  const n=st.attempts[it.key]||0;
+  app.innerHTML=`<p class="id">${esc(PID)} · ${isPrac?'연습 · Latihan':esc(STAGES[it.kind])}</p>
+  <div class="box" style="padding:14px 18px"><p style="margin:0">${esc(intro[0])}</p><p class="sub" style="margin:0">${esc(intro[1])}</p></div>
+  <section class="card" aria-live="polite">${isPrac?'<div class="num">연습 · Latihan</div>':''}${body}</section>
+  <div class="meter"><div id="m"></div></div>
+  <p class="hint" id="hint"></p>
+  <div class="ctrl"><button id="rec" class="rec">녹음 · Rekam</button><button id="play" ${n?'':'disabled'}>들어 보기 · Dengar</button></div>
+  <p class="timer" id="tm" style="text-align:center"></p>
+  <p class="err" id="err" style="text-align:center"></p>
+  <div class="row" style="margin-top:10px"><button id="back" ${st.i===0||FLOW[st.i-1].kind==='break'?'disabled':''}>이전 · Kembali</button><span class="grow"></span><button class="pri" id="next" ${n?'':'disabled'}>다음 · Lanjut</button></div>`;
+  micOn().then(()=>meter($('#m'))).catch(()=>{$('#err').textContent='마이크를 쓸 수 없습니다. 권한을 허용하고 새로고침해 주세요. · Izinkan mikrofon lalu muat ulang halaman.'});
+  const recB=$('#rec'),hint=$('#hint');
+  if(n){recB.textContent='다시 녹음 · Rekam ulang';recB.className=''}
+  // 문장: 먼저 속으로 읽기 3초
+  if(it.kind==='sent'&&!n){recB.disabled=true;let c=3;hint.textContent=`먼저 속으로 읽어 보세요 · Baca dalam hati… ${c}`;
+    const t=setInterval(()=>{c--;if(!recB.isConnected)return clearInterval(t);if(c<=0){clearInterval(t);recB.disabled=false;hint.textContent='준비되면 녹음을 누르세요 · Tekan rekam jika siap'}else hint.textContent=`먼저 속으로 읽어 보세요 · Baca dalam hati… ${c}`},1000)}
+  let on=false,t0=0,tick=0;const MAX=it.kind==='screen'?60:it.kind==='rule'?60:20;
+  const stop=async()=>{clearInterval(tick);on=false;recB.disabled=true;const r=await recStop();recB.disabled=false;
+    if(r.sec<0.4){$('#err').textContent='녹음이 너무 짧습니다. 다시 해 주세요. · Rekaman terlalu pendek.';recB.textContent='녹음 · Rekam';return}
+    const k=(st.attempts[it.key]||0)+1;st.attempts[it.key]=k;
+    const name=`${PID}_${it.key}${it.code?'_'+it.code:''}${it.word&&it.test!=='연습'?'_'+it.word:''}_${k}.wav`;
+    await idbPut(PID+'/'+name,r.wav);
+    st.files[name]={test:it.test,no:it.no,key:it.key,code:it.code,word:it.word,tgt:it.tgt,cond:it.cond,attempt:k,sec:+r.sec.toFixed(2),peak:+r.peak.toFixed(3),at:new Date().toString()};
+    saveSt();enqueueAudio(name);setSave();
+    window.__last=URL.createObjectURL(r.wav);$('#play').disabled=false;$('#next').disabled=false;recB.textContent='다시 녹음 · Rekam ulang';recB.className='';
+    $('#tm').textContent=`녹음됨 ${r.sec.toFixed(1)}초 · Terekam`+(k>1?` (${k}번째 · ke-${k})`:'');
+    $('#err').textContent=r.peak<0.02?'소리가 작게 녹음되었습니다. 괜찮으면 다음으로 가세요. · Suara kecil.':''};
+  recB.onclick=async()=>{if(!stream){try{await micOn();meter($('#m'))}catch(e){return}}
+    if(!on){on=true;$('#err').textContent='';hint.textContent='';recStart();t0=Date.now();recB.className='rec';recB.innerHTML='<span class="dot"></span>멈춤 · Berhenti';$('#next').disabled=true;$('#play').disabled=true;
+      tick=setInterval(()=>{const s=(Date.now()-t0)/1000;$('#tm').textContent=`${s.toFixed(1)}초`;if(s>=MAX)stop()},100)}
+    else stop()};
+  $('#play').onclick=async()=>{let u=window.__last;if(!u){const k=st.attempts[it.key];const nm=Object.keys(st.files).find(f=>st.files[f].key===it.key&&st.files[f].attempt===k);const b=nm&&await idbGet(PID+'/'+nm);if(b)u=URL.createObjectURL(b)}if(u)new Audio(u).play().catch(()=>{})};
+  $('#back').onclick=()=>{window.__last=null;go('test',st.i-1)};
+  $('#next').onclick=()=>{window.__last=null;go('test',st.i+1)};
+  if(first&&it.kind==='sent'&&!isPrac)hint.textContent='';
+}
+function brk(it){const L=GROUP==='L';
+  app.innerHTML=`<h1>쉬는 시간</h1><p class="id">Waktu istirahat · ${esc(PID)}</p>
+  <div class="box"><p>${L?'문장 읽기가 끝났습니다. 연구자의 안내에 따라 한국어 능력 검사를 먼저 해 주세요. 끝나면 아래 버튼을 눌러 단어 읽기를 시작합니다.':'문장 읽기가 끝났습니다. 잠깐 쉬었다가 아래 버튼을 눌러 단어 읽기를 시작하세요.'}</p>
+  <p class="sub">${L?'Bagian membaca kalimat sudah selesai. Ikuti petunjuk peneliti untuk mengerjakan tes kemampuan bahasa Korea terlebih dahulu. Setelah selesai, tekan tombol di bawah untuk mulai membaca kata.':'Bagian membaca kalimat sudah selesai. Silakan istirahat sebentar, lalu tekan tombol di bawah.'}</p></div>
+  <div class="row"><span class="grow"></span><button class="pri" id="next">단어 읽기 시작 · Mulai membaca kata</button></div>`;
+  enqueue({type:'event',event:'break',at:new Date().toString()});
+  $('#next').onclick=()=>{enqueue({type:'event',event:'resume',at:new Date().toString()});go('test',st.i+1)}}
+
+/* ---------- 끝 ---------- */
+function done(){progress(STAGES.done,1);const names=Object.keys(st.files);
+  if(!st.finished){st.finished=new Date().toString();saveSt();enqueue({type:'event',event:'finish',at:st.finished,files:names.length})}
+  const sent=names.filter(n=>st.sent[n]).length;
+  app.innerHTML=`<h1>수고하셨습니다</h1><p class="id">Terima kasih · ${esc(PID)}</p>
+  <div class="box"><p>검사가 모두 끝났습니다. ${API?'녹음이 연구자에게 전송됩니다. 아래 숫자가 모두 채워질 때까지 이 화면을 닫지 마세요.':'아래 버튼으로 녹음 파일(ZIP)을 내려받아 연구자에게 보내 주세요.'}</p>
+  <p class="sub">${API?'Rekaman sedang dikirim ke peneliti. Jangan tutup halaman ini sampai semua terkirim.':'Unduh file rekaman (ZIP) dengan tombol di bawah dan kirimkan kepada peneliti.'}</p>
+  ${API?`<p style="font-size:22px;font-weight:700" id="cnt">${sent} / ${names.length}</p>`:''}
+  <div class="row"><button ${API?'':'class="pri"'} id="zip">녹음 ZIP 받기 · Unduh ZIP</button><button id="retry" ${API?'':'hidden'}>다시 전송 · Kirim ulang</button></div><p class="err" id="zerr"></p></div>`;
+  if(API){const tick=setInterval(()=>{const c=$('#cnt');if(!c)return clearInterval(tick);c.textContent=`${names.filter(n=>st.sent[n]).length} / ${names.length}`},1000)}
+  $('#retry').onclick=()=>{names.filter(n=>!st.sent[n]).forEach(enqueueAudio)};
+  if(API&&queue.length===0)names.filter(n=>!st.sent[n]).forEach(enqueueAudio);
+  $('#zip').onclick=async()=>{if(!window.JSZip){$('#zerr').textContent='ZIP 도구를 불러오지 못했습니다. 인터넷 연결을 확인해 주세요.';return}
+    $('#zip').disabled=true;$('#zip').textContent='만드는 중…';const z=new JSZip();
+    for(const n of names){const b=await idbGet(PID+'/'+n);if(b)z.file(n,b)}
+    const rows=[['파일','검사','번호','코드','낱말','목표 발음','조건','시도','길이(초)','최대 음량','시각']].concat(names.map(n=>{const m=st.files[n];return [n,m.test,m.no,m.code,m.word,m.tgt,m.cond,m.attempt,m.sec,m.peak,m.at]}));
+    z.file(`${PID}_녹음목록.csv`,'﻿'+rows.map(r=>r.map(c=>`"${String(c??'').replace(/"/g,'""')}"`).join(',')).join('\r\n'));
+    z.file(`${PID}_배경설문.json`,JSON.stringify({pid:PID,group:GROUP,survey:st.survey,started:st.started,finished:st.finished},null,1));
+    const blob=await z.generateAsync({type:'blob'});const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=`${PID}_비음화검사.zip`;document.body.appendChild(a);a.click();a.remove();
+    $('#zip').disabled=false;$('#zip').textContent='녹음 ZIP 받기 · Unduh ZIP'}}
+
+idbOpen().then(()=>{render();Object.keys(st.files).filter(n=>!st.sent[n]).forEach(enqueueAudio)});
+window.addEventListener('beforeunload',e=>{if(queue.length){e.preventDefault();e.returnValue=''}});
+}
+</script>
+</body>
+</html>
